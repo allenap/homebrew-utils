@@ -12,11 +12,6 @@ class Withd < Formula
     regex(/^v(\d+(?:\.\d+)+)$/i)
   end
 
-  bottle do
-    root_url "https://ghcr.io/v2/allenap/utils"
-    sha256 cellar: :any_skip_relocation, ventura:      "e7f128c85d0aa3c3f32dcf899cb2716e918d4dbfa147d74844921970f9865b73"
-    sha256 cellar: :any_skip_relocation, x86_64_linux: "12eff5451fa1ae931a446c3db3406ac2705336787dd52de05fe9a166c6932a84"
-  end
   depends_on "rust" => :build
 
   def install
