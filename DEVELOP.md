@@ -4,6 +4,21 @@
 - [Formula Cookbook](https://docs.brew.sh/Formula-Cookbook)
 - [RubyDoc `Formula`](https://rubydoc.brew.sh/Formula)
 
+## Which PRs can I merge?
+
+A PR that changes a formula must not be merged with the button: its bottles
+would never be published, and `brew install` would then fail with a 404. A PR
+that changes no formula has no bottles to publish, so merging it is fine.
+
+| Kind of PR | What to do |
+|---|---|
+| Dependabot (workflow files only) | Merge with the button once CI is green. |
+| `bump-<formula>-<version>`, opened by `livecheck` or by hand | **Don't merge it.** Press **Approve and run** on the test-bot run if asked; the automation publishes the bottles, pushes to `master`, and closes the PR. |
+| Other formula changes, on a branch not named `bump-*` | Apply the _pr-pull_ label instead of merging. |
+
+Merged a formula change with the button by mistake? See
+[Recovery](#recovery-if-bottles-didnt-get-published).
+
 ## Example: `withd`
 
 ### Creating the formula
