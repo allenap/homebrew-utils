@@ -24,31 +24,45 @@ jobs:
           HOMEBREW_GITHUB_API_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+
+          # Collect the outdated formulae first, so a failure here still fails
+          # the step, and so the loop below runs in this shell and can record
+          # failures in `failed`.
+          outdated="$RUNNER_TEMP/outdated.tsv"
           brew livecheck --tap "$GITHUB_REPOSITORY" --newer-only --quiet --json |
-            jq -r '.[] | .formula + "\t" + .version.latest' |
-              while IFS=$'\t' read -r formula version; do
-                branch="bump-${formula##*/}-${version}"
+            jq -r '.[] | .formula + "\t" + .version.latest' > "$outdated"
 
-                if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
-                  open_pr_count="$(
-                    curl --silent --show-error --fail \
-                      --header "Authorization: Bearer $GITHUB_TOKEN" \
-                      --header "Accept: application/vnd.github+json" \
-                      "https://api.github.com/repos/$GITHUB_REPOSITORY/pulls?state=open&head=${GITHUB_REPOSITORY_OWNER}:${branch}" \
-                    | jq 'length'
-                  )"
+          # A failed bump must not stop the others, but it must not pass
+          # silently either: carry on, then fail the step at the end.
+          failed=0
+          while IFS=$'\t' read -r -u 3 formula version; do
+            branch="bump-${formula##*/}-${version}"
 
-                  if [ "${open_pr_count:-0}" -gt 0 ]; then
-                    echo "Skipping $formula $version: open PR already exists for $branch"
-                    continue
-                  fi
+            if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+              open_pr_count="$(
+                curl --silent --show-error --fail \
+                  --header "Authorization: Bearer $GITHUB_TOKEN" \
+                  --header "Accept: application/vnd.github+json" \
+                  "https://api.github.com/repos/$GITHUB_REPOSITORY/pulls?state=open&head=${GITHUB_REPOSITORY_OWNER}:${branch}" \
+                | jq 'length'
+              )"
 
-                  echo "Deleting stale remote branch $branch before bumping $formula to $version"
-                  curl --silent --show-error --fail --request DELETE \
-                    --header "Authorization: Bearer $GITHUB_TOKEN" \
-                    --header "Accept: application/vnd.github+json" \
-                    "https://api.github.com/repos/$GITHUB_REPOSITORY/git/refs/heads/$branch"
-                fi
+              if [ "${open_pr_count:-0}" -gt 0 ]; then
+                echo "Skipping $formula $version: open PR already exists for $branch"
+                continue
+              fi
 
-                brew bump-formula-pr --no-browse --no-fork --version "$version" "$formula" || true
-              done
+              echo "Deleting stale remote branch $branch before bumping $formula to $version"
+              curl --silent --show-error --fail --request DELETE \
+                --header "Authorization: Bearer $GITHUB_TOKEN" \
+                --header "Accept: application/vnd.github+json" \
+                "https://api.github.com/repos/$GITHUB_REPOSITORY/git/refs/heads/$branch"
+            fi
+
+            if ! brew bump-formula-pr --no-browse --no-fork --version "$version" "$formula"; then
+              echo "::error::Failed to bump $formula to $version"
+              failed=1
+            fi
+          done 3< "$outdated"
+
+          exit "$failed"
