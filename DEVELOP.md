@@ -91,3 +91,9 @@ recover:
 This re-runs `brew pr-pull` for that PR, pulling the already-built bottle
 artifacts (CI keeps them for 90 days) and pushing the updated formula to
 `master`.
+
+After 90 days the artifacts are gone and this no longer works. Instead, open a
+PR on a `bump-*` branch that deletes the formula's stale `bottle do` block, and
+let the automation take it from there: CI builds fresh bottles and publishes
+them as for any bump. [#22](https://github.com/allenap/homebrew-utils/pull/22)
+did this for `withd` 0.3.3.
