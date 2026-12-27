@@ -6,6 +6,11 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    # Dependabot guesses a commit style from recent history, and mistakes our
+    # `<formula>: ...` subjects for Conventional Commits. An explicit empty prefix
+    # turns the guessing off.
+    commit-message:
+      prefix: ""
     groups:
       github-actions:
         patterns:
